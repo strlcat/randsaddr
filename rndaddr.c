@@ -32,6 +32,7 @@
 int main(int argc, char **argv)
 {
 	int c;
+	size_t n;
 	char *sarg;
 	ras_fntyp fnt;
 	ras_opts opts;
@@ -44,7 +45,8 @@ int main(int argc, char **argv)
 	saw6 = NO;
 	fnt = RFN_UNKNOWN;
 	opts = ROP_NONE;
-	while ((c = getopt(argc, argv, "46uz")) != -1) {
+	n = 1;
+	while ((c = getopt(argc, argv, "46uzn:")) != -1) {
 		switch (c) {
 			case '4':
 				fnt = RFN_RNDADDR4;
@@ -52,16 +54,21 @@ int main(int argc, char **argv)
 			case '6':
 				fnt = RFN_RNDADDR6;
 				break;
+			case 'n':
+				n = (long)atol(optarg);
+				if (n == 0) n = 1;
+				break;
 			case 'z': opts |= ROP_FULLBYTES; break;
 			case 'u': opts |= ROP_EUI64; break;
 			default:
-_us:				puts("usage: rndaddr [-46zu] RANDSADDR_STRSPEC");
+_us:				puts("usage: rndaddr [-46zu] [-n AMOUNT] RANDSADDR_STRSPEC");
 				puts("example ipv4: rndaddr -4 172.16.0.0/12");
 				puts("example ipv6: rndaddr -6 fd89:3072:4000::/34");
 				puts("  -4: force generating IPv4 address");
 				puts("  -6: force generating IPv6 address");
 				puts("  -z: ensure there are no zero nibbles");
 				puts("  -u: (ipv6) generate and embed EUI64");
+				puts("  -n AMOUNT: generate this amount of IP addresses");
 				puts("See randsaddr.so project's README.md");
 				puts("for more info about RANDSADDR_STRSPEC syntax.");
 				return 1;
@@ -98,51 +105,54 @@ _us:				puts("usage: rndaddr [-46zu] RANDSADDR_STRSPEC");
 		}
 	}
 
-	if (saw4 == YES && saw6 == NO) fnt = RFN_RNDADDR4;
-	else if (saw4 == NO && saw6 == YES) fnt = RFN_RNDADDR6;
-	else if (saw4 == YES && saw6 == YES) {
-		size_t x;
-
-		ras_prng_init();
-		x = ras_prng_index(0, 1);
-		if (x == 0) fnt = RFN_RNDADDR4;
-		else if (x == 1) fnt = RFN_RNDADDR6;
-	}
-
-	if (fnt == RFN_UNKNOWN) {
-		/* naive try in case if only one range was specified */
-		ras_atype at = ras_addr_type(sarg);
-		if (at == RAT_IPV4) fnt = RFN_RNDADDR4;
-		else if (at == RAT_IPV6) fnt = RFN_RNDADDR6;
-	}
-
 	ras_set_opts(opts);
 	ras_init(fnt, sarg);
-	if (ras_bind_random(fnt, -1, 0, &sa) == NO) {
-		fprintf(stderr, "rndaddr: %s: invalid specification string\n", sarg);
-		return 2;
-	}
 
-	memset(res, 0, sizeof(res));
-	switch (sa.atype) {
-		case RAT_IPV6:
-			if (inet_ntop(AF_INET6, &sa.inet6, res, sizeof(res)) == NULL) {
-				fprintf(stderr, "rndaddr: %s: error decoding IPv6 address\n", sarg);
-				return 3;
-			}
-			break;
-		case RAT_IPV4:
-			if (inet_ntop(AF_INET, &sa.inet4, res, sizeof(res)) == NULL) {
-				fprintf(stderr, "rndaddr: %s: error decoding IPv4 address\n", sarg);
-				return 3;
-			}
-			break;
-		default:
-			fprintf(stderr, "rndaddr: %s: unknown IP address type\n", sarg);
-			return 255;
-	}
+	do {
+		if (saw4 == YES && saw6 == NO) fnt = RFN_RNDADDR4;
+		else if (saw4 == NO && saw6 == YES) fnt = RFN_RNDADDR6;
+		else if (saw4 == YES && saw6 == YES) {
+			size_t x;
 
-	printf("%s\n", res);
+			ras_prng_init();
+			x = ras_prng_index(0, 1);
+			if (x == 0) fnt = RFN_RNDADDR4;
+			else if (x == 1) fnt = RFN_RNDADDR6;
+		}
+
+		if (fnt == RFN_UNKNOWN) {
+			/* naive try in case if only one range was specified */
+			ras_atype at = ras_addr_type(sarg);
+			if (at == RAT_IPV4) fnt = RFN_RNDADDR4;
+			else if (at == RAT_IPV6) fnt = RFN_RNDADDR6;
+		}
+
+		if (ras_bind_random(fnt, -1, 0, &sa) == NO) {
+			fprintf(stderr, "rndaddr: %s: invalid specification string\n", sarg);
+			return 2;
+		}
+
+		memset(res, 0, sizeof(res));
+		switch (sa.atype) {
+			case RAT_IPV6:
+				if (inet_ntop(AF_INET6, &sa.inet6, res, sizeof(res)) == NULL) {
+					fprintf(stderr, "rndaddr: %s: error decoding IPv6 address\n", sarg);
+					return 3;
+				}
+				break;
+			case RAT_IPV4:
+				if (inet_ntop(AF_INET, &sa.inet4, res, sizeof(res)) == NULL) {
+					fprintf(stderr, "rndaddr: %s: error decoding IPv4 address\n", sarg);
+					return 3;
+				}
+				break;
+			default:
+				fprintf(stderr, "rndaddr: %s: unknown IP address type\n", sarg);
+				return 255;
+		}
+
+		printf("%s\n", res);
+	} while (--n > 0);
 
 	return 0;
 }
