@@ -91,6 +91,63 @@ static int fdgetstr(int fd, char *out, size_t len)
 	return 0;
 }
 
+static ras_nsecs from_timespec(const struct timespec *tsp)
+{
+	return (tsp->tv_sec * 1000000000UL) + tsp->tv_nsec;
+}
+
+static ras_nsecs getcurtime(void)
+{
+	struct timespec t;
+
+	memset(&t, 0, sizeof(t));
+	if (clock_gettime(CLOCK_MONOTONIC, &t) == -1) return 0;
+	return from_timespec(&t);
+}
+
+/* almost verbatim from lynxbase/respawn.c */
+static ras_yesno isnum(const char *s)
+{
+	char *p;
+	if (!s || ras_str_empty(s)) return NO;
+	strtoul(s, &p, 10);
+	return ras_str_empty(p) ? YES : NO;
+}
+
+/* almost verbatim from lynxbase/respawn.c */
+static ras_nsecs nanotime_prefixed(const char *s, char **stoi)
+{
+	char pfx[2] = {0};
+	char N[32];
+	size_t l;
+	int frac = 0;
+	ras_nsecs ret;
+
+	if (!s) return 0;
+
+	ras_strlcpy(N, s, sizeof(N));
+	l = strnlen(N, sizeof(N));
+_again:	*pfx = *(N+l-1);
+	if (isnum(pfx) != YES) *(N+l-1) = 0;
+	if (*pfx == 's') {
+		*pfx = 0;
+		l--;
+		frac = 1;
+		goto _again;
+	}
+
+	*stoi = NULL;
+	if (*pfx == 'm' && frac) ret = UTONSECS(strtoull(N, stoi, 10)) / 1000;
+	else if (*pfx == 'u' && frac) ret = UTONSECS(strtoull(N, stoi, 10)) / 1000000;
+	else if (*pfx == 'n' && frac) ret = UTONSECS(strtoull(N, stoi, 10)) / 1000000000;
+	else if (*pfx == 'm' && !frac) ret = DTONSECS(strtod(N, stoi)) * 60;
+	else if (*pfx == 'h' && !frac) ret = DTONSECS(strtod(N, stoi)) * 3600;
+	else if (*pfx == 'd' && !frac) ret = DTONSECS(strtod(N, stoi)) * 86400;
+	else ret = DTONSECS(strtod(N, stoi));
+
+	return ret;
+}
+
 static void reset_config(void)
 {
 	int fd = randsaddr.monfd;
@@ -466,10 +523,21 @@ _fparsedone:
 		}
 		else if (!strcasecmp(s, "session")) {
 			randsaddr.do_session = YES;
+			randsaddr.session_refresh = 0;
 			continue;
 		}
 		else if (!strcasecmp(s, "-session")) {
 			randsaddr.do_session = NO;
+			randsaddr.session_refresh = 0;
+			continue;
+		}
+		else if (!strncasecmp(s, "session=", CSTR_SZ("session="))) {
+			char *arg = s+CSTR_SZ("session=");
+			char *stoi;
+
+			randsaddr.do_session = YES;
+			randsaddr.session_refresh = nanotime_prefixed(arg, &stoi);
+			if (!ras_str_empty(stoi)) ras_fatal("invalid session timespec: '%s', specify time in seconds", arg);
 			continue;
 		}
 
@@ -565,6 +633,14 @@ static ras_yesno __ras_mkrandaddr6(void *d_addr, const void *s_addr, size_t pref
 	ras_yesno r;
 
 	if (randsaddr_config->do_session) {
+		if (randsaddr_config->session_refresh > 0) {
+			ras_nsecs ns = getcurtime();
+			if (ns - randsaddr_config->last_session >= randsaddr_config->session_refresh) {
+				randsaddr.last_session = ns;
+				randsaddr.session_done6 = NO;
+			}
+		}
+
 		if (randsaddr_config->session_done6) memcpy(d_addr, randsaddr_config->session_addr_data6.inet6, sizeof(randsaddr.session_addr_data6.inet6));
 		else {
 			r = ras_mkrandaddr6(d_addr, s_addr, prefix, want_full);
@@ -582,6 +658,14 @@ static ras_yesno __ras_mkrandaddr4(void *d_addr, const void *s_addr, size_t pref
 	ras_yesno r;
 
 	if (randsaddr_config->do_session) {
+		if (randsaddr_config->session_refresh > 0) {
+			ras_nsecs ns = getcurtime();
+			if (ns - randsaddr_config->last_session >= randsaddr_config->session_refresh) {
+				randsaddr.last_session = ns;
+				randsaddr.session_done4 = NO;
+			}
+		}
+
 		if (randsaddr_config->session_done4) memcpy(d_addr, randsaddr_config->session_addr_data4.inet4, sizeof(randsaddr.session_addr_data4.inet4));
 		else {
 			r = ras_mkrandaddr6(d_addr, s_addr, prefix, want_full);

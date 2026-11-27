@@ -72,6 +72,8 @@
 #include "tfprng.h"
 #include "xmalloc.h"
 
+typedef unsigned long long ras_nsecs;
+
 typedef enum { NO, YES } ras_yesno;
 
 typedef enum { RAT_NONE, RAT_IPV4, RAT_IPV6 } ras_atype;
@@ -95,6 +97,9 @@ typedef enum { ROP_NONE, ROP_REUSEADDR, ROP_FREEBIND, ROP_EUI64, ROP_FULLBYTES, 
 #define RAS_CFGSZ 10240
 
 #define RAS_ADDRLEN INET6_ADDRSTRLEN+4
+
+#define DTONSECS(x) ((ras_nsecs)((x) * 1000000000.0))
+#define UTONSECS(x) ((ras_nsecs)((x) * 1000000000UL))
 
 struct s_addr {
 	ras_atype atype;
@@ -152,6 +157,8 @@ struct s_envcfg {
 	ras_yesno do_fullbytes;
 	ras_yesno do_clearenv;
 	ras_yesno do_session;
+	ras_nsecs session_refresh; /* interval between IP address regeneration */
+	ras_nsecs last_session; /* records last regen time */
 
 	size_t totalweight;
 
