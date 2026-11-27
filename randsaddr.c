@@ -91,7 +91,7 @@ static int fdgetstr(int fd, char *out, size_t len)
 	return 0;
 }
 
-static ras_nsecs from_timespec(const struct timespec *tsp)
+ras_nsecs ras_from_timespec(const struct timespec *tsp)
 {
 	return (tsp->tv_sec * 1000000000UL) + tsp->tv_nsec;
 }
@@ -102,7 +102,7 @@ static ras_nsecs getcurtime(void)
 
 	memset(&t, 0, sizeof(t));
 	if (clock_gettime(CLOCK_MONOTONIC, &t) == -1) return 0;
-	return from_timespec(&t);
+	return ras_from_timespec(&t);
 }
 
 /* almost verbatim from lynxbase/respawn.c */
@@ -115,7 +115,7 @@ static ras_yesno isnum(const char *s)
 }
 
 /* almost verbatim from lynxbase/respawn.c */
-static ras_nsecs nanotime_prefixed(const char *s, char **stoi)
+ras_nsecs ras_nanotime_prefixed(const char *s, char **stoi)
 {
 	char pfx[2] = {0};
 	char N[32];
@@ -536,7 +536,7 @@ _fparsedone:
 			char *stoi;
 
 			randsaddr.do_session = YES;
-			randsaddr.session_refresh = nanotime_prefixed(arg, &stoi);
+			randsaddr.session_refresh = ras_nanotime_prefixed(arg, &stoi);
 			if (!ras_str_empty(stoi)) ras_fatal("invalid session timespec: '%s', specify time in seconds", arg);
 			continue;
 		}
@@ -1003,7 +1003,7 @@ _na4:	x = ras_prng_index(0, na4 > 0 ? (na4-1) : 0);
 
 static pthread_mutex_t init_mutex = PTHREAD_MUTEX_INITIALIZER;
 
-void ras_set_opts(ras_opts optm)
+void ras_set_opts(ras_opts optm, const void *optarg)
 {
 	pthread_mutex_lock(&init_mutex);
 
@@ -1024,7 +1024,10 @@ void ras_set_opts(ras_opts optm)
 	if (optm & ROP_EUI64) randsaddr.do_eui64 = YES;
 	if (optm & ROP_FULLBYTES) randsaddr.do_fullbytes = YES;
 	if (optm & ROP_CLEARENV) randsaddr.do_clearenv = YES;
-	if (optm & ROP_SESSION) randsaddr.do_session = YES;
+	if (optm & ROP_SESSION) {
+		randsaddr.do_session = YES;
+		if (optarg) randsaddr.session_refresh = *(ras_nsecs *)optarg;
+	}
 
 	pthread_mutex_unlock(&init_mutex);
 }

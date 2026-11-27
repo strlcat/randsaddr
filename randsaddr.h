@@ -52,6 +52,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <limits.h>
+#include <time.h>
 #include <sys/mman.h>
 #include <stdint.h>
 #include <stdarg.h>
@@ -222,7 +223,9 @@ extern size_t ras_strlcat(char *, const char *, size_t);
 extern size_t ras_strlxstr(char *, size_t, const char *, const char *);
 extern size_t ras_strxstr(char *, const char *, const char *);
 
-extern void ras_set_opts(ras_opts); /* <-- call this BEFORE ras_init() !! */
+extern ras_nsecs ras_from_timespec(const struct timespec *);
+extern ras_nsecs ras_nanotime_prefixed(const char *, char **);
+extern void ras_set_opts(ras_opts, const void *); /* <-- call this BEFORE ras_init() !! */
 extern void ras_init(ras_fntyp, const char *);
 extern ras_atype ras_socket_domain(int);
 extern ras_stype ras_socket_type(int);

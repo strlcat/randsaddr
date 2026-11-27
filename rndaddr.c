@@ -105,7 +105,7 @@ _us:				puts("usage: rndaddr [-46zu] [-n AMOUNT] RANDSADDR_STRSPEC");
 		}
 	}
 
-	ras_set_opts(opts);
+	ras_set_opts(opts, NULL);
 	ras_init(fnt, sarg);
 
 	do {
