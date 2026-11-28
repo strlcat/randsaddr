@@ -158,8 +158,6 @@ struct s_envcfg {
 	ras_yesno do_fullbytes;
 	ras_yesno do_clearenv;
 	ras_yesno do_session;
-	ras_nsecs session_refresh; /* interval between IP address regeneration */
-	ras_nsecs last_session; /* records last regen time */
 
 	size_t totalweight;
 
@@ -176,6 +174,9 @@ struct s_envcfg {
 	ras_yesno session_done4;
 	struct s_addr session_addr_data6;
 	struct s_addr session_addr_data4;
+	ras_nsecs session_refresh; /* interval between IP address regeneration */
+	ras_nsecs last_session4; /* records last regen v4 time */
+	ras_nsecs last_session6; /* records last regen v6 time */
 };
 
 extern const struct s_envcfg *randsaddr_config;

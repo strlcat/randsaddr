@@ -635,8 +635,8 @@ static ras_yesno __ras_mkrandaddr6(void *d_addr, const void *s_addr, size_t pref
 	if (randsaddr_config->do_session) {
 		if (randsaddr_config->session_refresh > 0) {
 			ras_nsecs ns = getcurtime();
-			if (ns - randsaddr_config->last_session >= randsaddr_config->session_refresh) {
-				randsaddr.last_session = ns;
+			if (ns - randsaddr_config->last_session6 >= randsaddr_config->session_refresh) {
+				randsaddr.last_session6 = ns;
 				randsaddr.session_done6 = NO;
 			}
 		}
@@ -660,8 +660,8 @@ static ras_yesno __ras_mkrandaddr4(void *d_addr, const void *s_addr, size_t pref
 	if (randsaddr_config->do_session) {
 		if (randsaddr_config->session_refresh > 0) {
 			ras_nsecs ns = getcurtime();
-			if (ns - randsaddr_config->last_session >= randsaddr_config->session_refresh) {
-				randsaddr.last_session = ns;
+			if (ns - randsaddr_config->last_session4 >= randsaddr_config->session_refresh) {
+				randsaddr.last_session4 = ns;
 				randsaddr.session_done4 = NO;
 			}
 		}
