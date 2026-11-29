@@ -46,7 +46,7 @@ RANDSADDR=SUBNET/PREFIX[,SUBNET/PREFIX,...]
 _full syntax_
 
 ```
-RANDSADDR=[random=FILE][maclist=FILE][[-][env,socket,bind,connect,send,sendto,sendmsg,eui64,reuseaddr,fullbytes]][BEFWTU]SUBNET/PREFIX[#WEIGHT][%ADDRMOD][,SUBNET/PREFIX[#WEIGHT][%ADDRMOD]][,REMAP_SUBNET/PREFIX=MAPPED_SUBNET/PREFIX[#WEIGHT][%ADDRMOD]]
+RANDSADDR=[random=FILE][maclist=FILE][[-][all,env,socket,bind,connect,send,sendto,sendmsg,eui64,reuseaddr,fullbytes,session[=refresh],file=FILE,disable=FILE:PASSWORD]][BEFWTU]SUBNET/PREFIX[#WEIGHT][%ADDRMOD][,SUBNET/PREFIX[#WEIGHT][%ADDRMOD]][,REMAP_SUBNET/PREFIX=MAPPED_SUBNET/PREFIX[#WEIGHT][%ADDRMOD]]
 ```
 , where `SUBNET/PREFIX` takes a canonical CIDR IP address range syntax, like
 
@@ -205,6 +205,7 @@ Among SUBNET prefixes, these comma separated keywords can be passed:
 Hence, `-env` will make configuration for current process private, and it will not propagade into it's children.
 It is useful for privacy concerns, like, running Tor or transmission daemon. Note that even if
 `unsetenv(3)` is called after erasing environment variable, most libcs will not get `RANDSADDR` name get removed from environ.
+This option is kinda incompatible with `file=` option below if you'll decide to enable back `RANDSADDR` envvar from file.
 * `random=FILE` will add random source pointed to by `FILE`. For example, specifying `random=/dev/random` would increase amount
 of true random data, from which addressess will be generated. The random source `/dev/urandom` is always used anyways, further
 files only add random data to it. This option can be specified up to 8 times (enough for most applications).
@@ -213,22 +214,34 @@ Most of the times this option is not needed at all. It might be a thing with IPv
 * `eui64` will enable `E` prefix option for any IPv6 subnet.
 * `maclist=FILE` (for eui64 option above) provide a custom override MAC address vendors list. Useful if you want to pretend to be Realtek.
 * `fullbytes` will enable `F` prefix option for any subnet.
+* `file=FILE` will open `FILE` into the process, read a one line from it and treat that line as new `RANDSADDR` configuration. Each time
+that file content will change, randsaddr will reread the line and reinitialize internal configuration based on that line.
+`RANDSADDR` environment variable then becomes unused. (please try not to enable it back if you used `-env` somewhere in between!)
+Setting another `FILE` from file itself is not currently possible, but maybe subject to change in future.
+If `FILE` does not exist yet, randsaddr will watch for it to appear and will perform actions above when it appears.
+* `disable=FILE:PASSWORD` is used to (temporarily) disable randsaddr. If `FILE` exists, randsaddr will read its content and compare it with `PASSWORD`.
+If both are matching, randsaddr will disable itself, becoming transparent to the application. Once `FILE` is gone, randsaddr will restore
+its configuration by enabling itself back.
+* `session[=refresh_interval]` forces randsaddr to generate only single random IP address at startup and never regenerate it after that.
+Optional `refresh_interval` argument given in limited human readable relative time format such as `1m` or `24h` or simply in seconds tells randsaddr
+to regenerate IP address only once between refresh intervals. It is useful with web browsers and Cloudflare.
+Regeneration of IP addresses is applied separately to IPv4 and IPv6, including refresh interval.
+* `all` just enables all the syscalls in a shim submodule. It is not about enabling every option somehow.
+Hence, `-all` disables all the syscalls and lets you enable only subset of them manually.
 
 Each keyword can be preceeded with dash symbol `-` to reverse it's effect.
 
 ### IPv4 compatibility
 
-You probably don't own much of "real" IPv4 addresses today. But you might do. So IPv4 is also supported, and
+You probably don't own much of "real" IPv4 addresses today. (I did in 2026 tho)
+But you might do. So IPv4 is also supported, and
 you can mix IPv4 subnets with IPv6 ones in `RANDSADDR`. Otherwise, IPv4 shall be a fast no-op.
 
 ### Performance
 
-Not tested much. Since configuration parsing done once first `connect(2)` is done, it shall be fast enough after that.
-I didn't took much tests. At least it _looks like_ it shall be fast enough (just one or two calls to fast PRNG plus table lookup).
+In real life applications, randsaddr feels good and does not impact performance much.
 
-I guess I need move configuration parsing to init stage which will be done just after linker will load the object.
-
-If just preloaded without `RANDSADDR` envvar, randsaddr code shall effectively become no-op, immediately skipping to real `connect`.
+Production code shall be always built without an `DEBUG` option.
 
 ### Static library
 
@@ -258,10 +271,10 @@ In almost all cases, this program can be used as both as API reference, and as a
 
 ### Further notes
 
-Some apps (like Google Chrome) may consider `LD_PRELOAD` dangerous, and they will unset it automatically, or bail out.
+Some apps (like Google Chrome) may consider `LD_PRELOAD` dangerous, and they will unset it automatically, or exit prematurely.
 There is little you can do about it other than getting Chromium source, rebuilding it with removal of these anti-feature.
 You may install proxy (maybe transparent one) which tolerate `LD_PRELOAD` and forward Chrome traffic through it.
-One comes to mind is Tor, with which this hack works flawlessly (at least for me now).
+One that comes to mind is Tor, with which this hack works flawlessly (at least for me now).
 
 Another way is building this feature into libc or even implementing it as a Linux kernel module. I didn't considered
 these yet, provided I had very little timeframe to implement this hack, so I decided to proceed with `LD_PRELOAD`
@@ -273,4 +286,5 @@ I guess most programs which do `connect(2)` won't poke at libc internals anyway.
 
 ### Copyright
 
-This hack was written by Rys Andrey, May2022. It is licensed under MIT license.
+This hack was written by Rys Andrey, May2022, maintained in 2022 - 2026. It is licensed under MIT license.
+You don't need to pay royalties or other fees for using this software, just refer my name if you derive from it.
