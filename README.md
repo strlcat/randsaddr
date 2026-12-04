@@ -46,7 +46,7 @@ RANDSADDR=SUBNET/PREFIX[,SUBNET/PREFIX,...]
 _full syntax_
 
 ```
-RANDSADDR=[random=FILE][maclist=FILE][[-][all,env,socket,bind,connect,send,sendto,sendmsg,eui64,reuseaddr,fullbytes,session[=refresh],file=FILE,disable=FILE:PASSWORD]][BEFWTU]SUBNET/PREFIX[#WEIGHT][%ADDRMOD][,SUBNET/PREFIX[#WEIGHT][%ADDRMOD]][,REMAP_SUBNET/PREFIX=MAPPED_SUBNET/PREFIX[#WEIGHT][%ADDRMOD]]
+RANDSADDR=[random=FILE][maclist=FILE][[-][all,env,socket,bind,connect,send,sendto,sendmsg,eui64,reuseaddr,fullbytes,session[=refresh],same,file=FILE,disable=FILE:PASSWORD]][BEFWTU]SUBNET/PREFIX[#WEIGHT][%ADDRMOD][,SUBNET/PREFIX[#WEIGHT][%ADDRMOD]][,REMAP_SUBNET/PREFIX=MAPPED_SUBNET/PREFIX[#WEIGHT][%ADDRMOD]]
 ```
 , where `SUBNET/PREFIX` takes a canonical CIDR IP address range syntax, like
 
@@ -226,6 +226,8 @@ its configuration by enabling itself back.
 Optional `refresh_interval` argument given in limited human readable relative time format such as `1m` or `24h` or simply in seconds tells randsaddr
 to regenerate IP address only once between refresh intervals. It is useful with web browsers and Cloudflare.
 Regeneration of IP addresses is applied separately to IPv4 and IPv6, including refresh interval.
+* `same` will bind one subnet out of supplied subnets. Say, you have `RANDSADDR=127.0.0.0/16,127.12.0.0/16,127.89.0.0/16`,
+then randsaddr will pick one of these three subnets, say, `127.89.0.0/16`, and use it as source of random address till the end of life of process.
 * `all` just enables all the syscalls in a shim submodule. It is not about enabling every option somehow.
 Hence, `-all` disables all the syscalls and lets you enable only subset of them manually.
 

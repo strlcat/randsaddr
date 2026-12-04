@@ -80,8 +80,15 @@ typedef enum { NO, YES } ras_yesno;
 typedef enum { RAT_NONE, RAT_IPV4, RAT_IPV6 } ras_atype;
 typedef enum { RST_ANY, RST_TCP, RST_UDP, RST_ERROR = -1 } ras_stype;
 typedef enum { RBO_NONE, RBO_AND, RBO_OR, RBO_XOR, RBO_ADD } ras_bitop;
-typedef enum { RFN_UNKNOWN, RFN_SOCKET, RFN_BIND, RFN_CONNECT, RFN_SEND, RFN_SENDTO, RFN_SENDMSG, RFN_RNDADDR4, RFN_RNDADDR6 } ras_fntyp;
-typedef enum { ROP_NONE = 0, ROP_REUSEADDR = 1, ROP_FREEBIND = 2, ROP_EUI64 = 4, ROP_FULLBYTES = 8, ROP_CLEARENV = 16, ROP_SESSION = 32 } ras_opts;
+typedef enum {
+	RFN_UNKNOWN, RFN_SOCKET, RFN_BIND, RFN_CONNECT,
+	RFN_SEND, RFN_SENDTO, RFN_SENDMSG, RFN_RNDADDR4,
+	RFN_RNDADDR6
+} ras_fntyp;
+typedef enum {
+	ROP_NONE = 0, ROP_REUSEADDR = 1, ROP_FREEBIND = 2, ROP_EUI64 = 4,
+	ROP_FULLBYTES = 8, ROP_CLEARENV = 16, ROP_SESSION = 32, ROP_SAME = 64
+} ras_opts;
 
 #define sizeof_s(typ, mem) (sizeof(((typ *)0)->mem))
 
@@ -90,7 +97,8 @@ typedef enum { ROP_NONE = 0, ROP_REUSEADDR = 1, ROP_FREEBIND = 2, ROP_EUI64 = 4,
 #define IPV6_BITS 128
 #define IPV4_BITS 32
 
-#define NOSIZE ((size_t)-1)
+#define NOSIZE	((size_t)-1)
+#define NOIDX	NOSIZE
 
 #define STAT_ARRAY_SZ(x) (sizeof(x)/sizeof(*x))
 #define CSTR_SZ(x) (sizeof(x)-1)
@@ -158,6 +166,7 @@ struct s_envcfg {
 	ras_yesno do_fullbytes;
 	ras_yesno do_clearenv;
 	ras_yesno do_session;
+	ras_yesno do_same;
 
 	size_t totalweight;
 
@@ -175,8 +184,11 @@ struct s_envcfg {
 	struct s_addr session_addr_data6;
 	struct s_addr session_addr_data4;
 	ras_nsecs session_refresh; /* interval between IP address regeneration */
-	ras_nsecs last_session4; /* records last regen v4 time */
 	ras_nsecs last_session6; /* records last regen v6 time */
+	ras_nsecs last_session4; /* records last regen v4 time */
+
+	size_t same6idx; /* if "same" option is active, always selects only this IPv6 subnet */
+	size_t same4idx; /* if "same" option is active, always selects only this IPv4 subnet */
 };
 
 extern const struct s_envcfg *randsaddr_config;

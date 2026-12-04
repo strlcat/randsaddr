@@ -28,7 +28,10 @@
 
 #include "randsaddr.h"
 
-static struct s_envcfg randsaddr = { .do_connect = YES, .randsources[0] = "/dev/urandom", .monfd = -1 };
+static struct s_envcfg randsaddr = {
+	.do_connect = YES, .randsources[0] = "/dev/urandom",
+	.monfd = -1, .same6idx = NOIDX, .same4idx = NOIDX,
+};
 const struct s_envcfg *randsaddr_config = &randsaddr;
 
 static struct s_addrcfg *addrs6;
@@ -540,6 +543,14 @@ _fparsedone:
 			if (!ras_str_empty(stoi)) ras_fatal("invalid session timespec: '%s', specify time in seconds", arg);
 			continue;
 		}
+		else if (!strcasecmp(s, "same")) {
+			randsaddr.do_same = YES;
+			continue;
+		}
+		else if (!strcasecmp(s, "-same")) {
+			randsaddr.do_same = NO;
+			continue;
+		}
 
 		nmap = weight = addrop = NULL;
 		p = strchr(s, '=');
@@ -869,7 +880,8 @@ static ras_yesno rand_addr_sock(ras_fntyp fnt, int sockfd, in_port_t portid, str
 
 	if (at != RAT_IPV6) goto _try4;
 _xa6:	if (na6 == 0) goto _try4;
-_na6:	x = ras_prng_index(0, na6 > 0 ? (na6-1) : 0);
+_na6:	if (randsaddr_config->do_same && randsaddr_config->same6idx != NOIDX) x = randsaddr_config->same6idx;
+	else x = ras_prng_index(0, na6 > 0 ? (na6-1) : 0);
 	sap = &caddrs6[x];
 	if (sap->whitelisted == YES && sap->dont_bind != YES) goto _na6; /* whitelisted: get another */
 	if (sap->remap == YES && fnt == RFN_BIND) return NO;
@@ -877,6 +889,7 @@ _na6:	x = ras_prng_index(0, na6 > 0 ? (na6-1) : 0);
 		x = ras_prng_index(0, randsaddr_config->totalweight);
 		if (x > sap->weight) goto _na6;
 	}
+	if (randsaddr_config->do_same && randsaddr_config->same6idx == NOIDX) randsaddr.same6idx = x;
 	if (sap->sa.atype == RAT_IPV6) { /* fail of you to provide valid cfg */
 		if (sap->stype != RST_ANY && sap->stype != st) {
 			na6--; /* this can create DoS condition, so keep a counter around */
@@ -935,7 +948,8 @@ _na6:	x = ras_prng_index(0, na6 > 0 ? (na6-1) : 0);
 
 _try4:	if (na4 == 0) return NO;
 	if (at != RAT_IPV4) return NO;
-_na4:	x = ras_prng_index(0, na4 > 0 ? (na4-1) : 0);
+_na4:	if (randsaddr_config->do_same && randsaddr_config->same4idx != NOIDX) x = randsaddr_config->same4idx;
+	else x = ras_prng_index(0, na4 > 0 ? (na4-1) : 0);
 	sap = &caddrs4[x];
 	if (sap->whitelisted == YES && sap->dont_bind != YES) goto _na4; /* whitelisted: get another */
 	if (sap->remap == YES && fnt == RFN_BIND) return NO;
@@ -943,6 +957,7 @@ _na4:	x = ras_prng_index(0, na4 > 0 ? (na4-1) : 0);
 		x = ras_prng_index(0, (size_t)randsaddr_config->totalweight);
 		if (x > sap->weight) goto _na4;
 	}
+	if (randsaddr_config->do_same && randsaddr_config->same4idx == NOIDX) randsaddr.same4idx = x;
 	if (sap->sa.atype == RAT_IPV4) {
 		if (sap->stype != RST_ANY && sap->stype != st) {
 			na4--; /* this can create DoS condition, so keep a counter around */
@@ -1016,6 +1031,7 @@ void ras_set_opts(ras_opts optm, const void *optarg)
 		randsaddr.do_fullbytes = NO;
 		randsaddr.do_clearenv = NO;
 		randsaddr.do_session = NO;
+		randsaddr.do_same = NO;
 	}
 	if (optm & ROP_REUSEADDR) randsaddr.do_reuseaddr = YES;
 #ifdef IP_FREEBIND
@@ -1028,6 +1044,7 @@ void ras_set_opts(ras_opts optm, const void *optarg)
 		randsaddr.do_session = YES;
 		if (optarg) randsaddr.session_refresh = *(ras_nsecs *)optarg;
 	}
+	if (optm & ROP_SAME) randsaddr.do_same = YES;
 
 	pthread_mutex_unlock(&init_mutex);
 }
